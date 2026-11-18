@@ -28,6 +28,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from dnslab import dnsproto
+
 ZONE = "lab.test"
 DB_PATH = os.environ.get("MASTER_DB", "/data/master.db")
 DEFAULT_TTL = 300
@@ -145,6 +147,13 @@ def normalize_name(name: str) -> str:
         raise HTTPException(400, "empty name")
     if n != ZONE and not n.endswith("." + ZONE):
         raise HTTPException(400, f"name {n!r} is outside zone {ZONE}")
+    # RFC 1035 wire limit: 255 octets including length octets and the root
+    # label.  Validating the real encoding is exact (a dotted name is at most
+    # 253 characters iff it is at most 255 wire octets).
+    try:
+        dnsproto.encode_name(n)
+    except dnsproto.DnsError as exc:
+        raise HTTPException(400, f"name {n!r} is not encodable: {exc}")
     for label in n.split("."):
         if not _LABEL_RE.match(label):
             raise HTTPException(400, f"bad label {label!r} in name {n!r}")

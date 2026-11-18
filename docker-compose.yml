@@ -27,7 +27,8 @@ services:
       - slave-data:/data   # persists the last good version across restarts
     ports:
       - "8001:8000"        # HTTP API + /docs
-      - "5353:5353/udp"    # DNS
+      - "5353:5353/udp"    # DNS over UDP
+      - "5353:5353/tcp"    # DNS over TCP (same port; full answers for TC fallback)
     depends_on:
       master:
         condition: service_healthy
